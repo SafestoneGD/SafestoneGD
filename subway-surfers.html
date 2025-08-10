@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Subway Surfers - Web Edition</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(to bottom, #1e3c72 0%, #2a5298 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            max-width: 800px;
+            max-height: 600px;
+            background: linear-gradient(to bottom, #87CEEB 0%, #4682B4 50%, #2F4F4F 100%);
+            border: 2px solid #333;
+            overflow: hidden;
+            box-shadow: 0 0 30px rgba(0,0,0,0.5);
+        }
+
+        #gameCanvas {
+            display: block;
+            background: transparent;
+            width: 100%;
+            height: 100%;
+        }
+
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .screen h1 {
+            font-size: 3em;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            background: linear-gradient(45deg, #FFD700, #FFA500);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .screen p {
+            font-size: 1.2em;
+            margin-bottom: 30px;
+            text-align: center;
+            max-width: 80%;
+        }
+
+        .btn {
+            padding: 15px 30px;
+            font-size: 1.2em;
+            background: linear-gradient(45deg, #FF6B6B, #FF8E53);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            margin: 10px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+        }
+
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 5;
+            color: white;
+            font-size: 1.5em;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.7);
+        }
+
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            text-align: center;
+            font-size: 0.9em;
+            z-index: 5;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        @media (max-width: 768px) {
+            #gameContainer {
+                width: 100vw;
+                height: 100vh;
+                max-width: none;
+                max-height: none;
+                border: none;
+            }
+            
+            .screen h1 {
+                font-size: 2.5em;
+            }
+            
+            #hud {
+                font-size: 1.2em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="gameCanvas"></canvas>
+        
+        <!-- Start Screen -->
+        <div id="startScreen" class="screen">
+            <h1>🚇 SUBWAY SURFERS</h1>
+            <p>Run as far as you can in this endless adventure!</p>
+            <p>Collect coins and avoid obstacles</p>
+            <button class="btn" onclick="startGame()">START GAME</button>
+            <div style="margin-top: 20px; font-size: 0.9em;">
+                <p><strong>Desktop:</strong> Arrow Keys or WASD</p>
+                <p><strong>Mobile:</strong> Swipe to move</p>
+            </div>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="gameOverScreen" class="screen hidden">
+            <h1>💥 GAME OVER</h1>
+            <p id="finalScore">Score: 0</p>
+            <p id="finalCoins">Coins: 0</p>
+            <p id="bestScore">Best: 0</p>
+            <button class="btn" onclick="restartGame()">PLAY AGAIN</button>
+            <button class="btn" onclick="showStartScreen()">MAIN MENU</button>
+        </div>
+
+        <!-- HUD -->
+        <div id="hud" class="hidden">
+            <div>Score: <span id="score">0</span></div>
+            <div>Coins: <span id="coins">0</span></div>
+            <div>Speed: <span id="speed">1.0x</span></div>
+        </div>
+
+        <!-- Controls Info -->
+        <div id="controls" class="hidden">
+            <div>↑ Jump | ↓ Slide | ← → Switch Lanes</div>
+        </div>
+    </div>
+
+    <script>
+        // Game Configuration
+        const CONFIG = {
+            LANES: 3,
+            LANE_WIDTH: 120,
+            PLAYER_SPEED: 8,
+            JUMP_POWER: 15,
+            GRAVITY: 0.8,
+            WORLD_SPEED: 5,
+            OBSTACLE_SPAWN_RATE: 0.02,
+            COIN_SPAWN_RATE: 0.05,
+            SPEED_INCREASE_RATE: 0.001
+        };
+
+        // Game State
+        let gameState = 'start'; // 'start', 'playing', 'gameOver'
+        let canvas, ctx;
+        let gameWidth, gameHeight;
+        let score = 0;
+        let coins = 0;
+        let bestScore = localStorage.getItem('bestScore') || 0;
+        let gameSpeed = CONFIG.WORLD_SPEED;
+        let worldOffset = 0;
+
+        // Game Objects
+        let player;
+        let obstacles = [];
+        let collectibles = [];
+        let particles = [];
+        let powerUps = [];
+
+        // Input handling
+        let keys = {};
+        let touchStartX = 0;
+        let touchStartY = 0;
+
+        // Initialize game
+        function initGame() {
+            canvas = document.getElementById('gameCanvas');
+            ctx = canvas.getContext('2d');
+            
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+            
+            // Input listeners
+            document.addEventListener('keydown', handleKeyDown);
+            document.addEventListener('keyup', handleKeyUp);
+            
+            // Touch controls
+            canvas.addEventListener('touchstart', handleTouchStart, { passive: false });
+            canvas.addEventListener('touchmove', handleTouchMove, { passive: false });
+            canvas.addEventListener('touchend', handleTouchEnd, { passive: false });
+            
+            // Initialize player
+            resetPlayer();
+            
+            console.log("Subway Surfers initialized!");
+        }
+
+        function resizeCanvas() {
+            const container = document.getElementById('gameContainer');
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            gameWidth = canvas.width;
+            gameHeight = canvas.height;
+        }
+
+        // Player class
+        class Player {
+            constructor() {
+                this.lane = 1; // 0, 1, 2 (left, center, right)
+                this.x = gameWidth / 2;
+                this.y = gameHeight - 150;
+                this.width = 40;
+                this.height = 60;
+                this.velocityY = 0;
+                this.isJumping = false;
+                this.isSliding = false;
+                this.slideTimer = 0;
+                this.targetX = this.x;
+                this.animFrame = 0;
+                this.groundY = gameHeight - 150;
+            }
+
+            update() {
+                // Lane switching animation
+                const laneX = (gameWidth / 2) + (this.lane - 1) * CONFIG.LANE_WIDTH;
+                this.targetX = laneX;
+                this.x += (this.targetX - this.x) * 0.15;
+
+                // Jumping physics
+                if (this.isJumping) {
+                    this.velocityY += CONFIG.GRAVITY;
+                    this.y += this.velocityY;
+                    
+                    if (this.y >= this.groundY) {
+                        this.y = this.groundY;
+                        this.isJumping = false;
+                        this.velocityY = 0;
+                    }
+                }
+
+                // Sliding
+                if (this.isSliding) {
+                    this.slideTimer--;
+                    if (this.slideTimer <= 0) {
+                        this.isSliding = false;
+                        this.height = 60;
+                    }
+                }
+
+                // Animation
+                this.animFrame += 0.2;
+            }
+
+            jump() {
+                if (!this.isJumping && !this.isSliding) {
+                    this.isJumping = true;
+                    this.velocityY = -CONFIG.JUMP_POWER;
+                }
+            }
+
+            slide() {
+                if (!this.isSliding && !this.isJumping) {
+                    this.isSliding = true;
+                    this.slideTimer = 30;
+                    this.height = 30;
+                }
+            }
+
+            moveLeft() {
+                if (this.lane > 0) {
+                    this.lane--;
+                }
+            }
+
+            moveRight() {
+                if (this.lane < CONFIG.LANES - 1) {
+                    this.lane++;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                
+                // Player shadow
+                ctx.fillStyle = 'rgba(0,0,0,0.3)';
+                ctx.fillRect(this.x - this.width/2, this.groundY + 5, this.width, 10);
+                
+                // Player body
+                if (this.isSliding) {
+                    ctx.fillStyle = '#FF6B6B';
+                    ctx.fillRect(this.x - this.width/2, this.y, this.width, this.height);
+                } else {
+                    // Running animation
+                    const bobOffset = Math.sin(this.animFrame) * 3;
+                    
+                    // Body
+                    ctx.fillStyle = '#FF6B6B';
+                    ctx.fillRect(this.x - 15, this.y + bobOffset, 30, 40);
+                    
+                    // Head
+                    ctx.fillStyle = '#FFB347';
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y + bobOffset - 10, 15, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // Arms
+                    ctx.fillStyle = '#FF6B6B';
+                    const armSwing = Math.sin(this.animFrame * 2) * 10;
+                    ctx.fillRect(this.x - 25, this.y + 10 + bobOffset, 10, 20);
+                    ctx.fillRect(this.x + 15, this.y + 10 + bobOffset, 10, 20);
+                    
+                    // Legs
+                    const legSwing = Math.sin(this.animFrame * 2) * 8;
+                    ctx.fillRect(this.x - 10 + legSwing, this.y + 30 + bobOffset, 8, 25);
+                    ctx.fillRect(this.x + 2 - legSwing, this.y + 30 + bobOffset, 8, 25);
+                }
+                
+                ctx.restore();
+            }
+
+            getBounds() {
+                return {
+                    x: this.x - this.width/2,
+                    y: this.y,
+                    width: this.width,
+                    height: this.height
+                };
+            }
+        }
+
+        function resetPlayer() {
+            player = new Player();
+        }
+
+        // Obstacle class
+        class Obstacle {
+            constructor(lane, type = 'barrier') {
+                this.lane = lane;
+                this.type = type;
+                this.x = (gameWidth / 2) + (lane - 1) * CONFIG.LANE_WIDTH;
+                this.y = gameHeight - 100;
+                this.width = 60;
+                this.height = type === 'low' ? 40 : 80;
+                this.speed = gameSpeed;
+                this.passed = false;
+            }
+
+            update() {
+                this.y += this.speed;
+            }
+
+            draw() {
+                ctx.save();
+                
+                // Shadow
+                ctx.fillStyle = 'rgba(0,0,0,0.3)';
+                ctx.fillRect(this.x - this.width/2 + 3, this.y + this.height + 3, this.width, 8);
+                
+                // Obstacle body
+                if (this.type === 'train') {
+                    // Train car
+                    ctx.fillStyle = '#8B0000';
+                    ctx.fillRect(this.x - this.width/2, this.y, this.width, this.height);
+                    
+                    // Train details
+                    ctx.fillStyle = '#FFD700';
+                    ctx.fillRect(this.x - this.width/2 + 5, this.y + 10, this.width - 10, 15);
+                    ctx.fillRect(this.x - this.width/2 + 5, this.y + 35, this.width - 10, 15);
+                } else if (this.type === 'low') {
+                    // Low barrier
+                    ctx.fillStyle = '#FF4500';
+                    ctx.fillRect(this.x - this.width/2, this.y, this.width, this.height);
+                    
+                    // Warning stripes
+                    ctx.fillStyle = '#FFFF00';
+                    for (let i = 0; i < this.width; i += 10) {
+                        ctx.fillRect(this.x - this.width/2 + i, this.y, 5, this.height);
+                    }
+                } else {
+                    // Regular barrier
+                    ctx.fillStyle = '#696969';
+                    ctx.fillRect(this.x - this.width/2, this.y, this.width, this.height);
+                    
+                    // Metal texture
+                    ctx.fillStyle = '#A9A9A9';
+                    ctx.fillRect(this.x - this.width/2 + 5, this.y + 5, this.width - 10, 10);
+                    ctx.fillRect(this.x - this.width/2 + 5, this.y + 25, this.width - 10, 10);
+                }
+                
+                ctx.restore();
+            }
+
+            getBounds() {
+                return {
+                    x: this.x - this.width/2,
+                    y: this.y,
+                    width: this.width,
+                    height: this.height
+                };
+            }
+        }
+
+        // Coin class
+        class Coin {
+            constructor(lane, y = -50) {
+                this.lane = lane;
+                this.x = (gameWidth / 2) + (lane - 1) * CONFIG.LANE_WIDTH;
+                this.y = y;
+                this.width = 20;
+                this.height = 20;
+                this.speed = gameSpeed;
+                this.rotation = 0;
+                this.collected = false;
+            }
+
+            update() {
+                this.y += this.speed;
+                this.rotation += 0.2;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+                
+                // Coin glow
+                const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, 15);
+                gradient.addColorStop(0, '#FFD700');
+                gradient.addColorStop(1, 'rgba(255, 215, 0, 0)');
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(0, 0, 15, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Coin body
+                ctx.fillStyle = '#FFD700';
+                ctx.beginPath();
+                ctx.arc(0, 0, 10, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Coin center
+                ctx.fillStyle = '#FFA500';
+                ctx.beginPath();
+                ctx.arc(0, 0, 6, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.restore();
+            }
+
+            getBounds() {
+                return {
+                    x: this.x - this.width/2,
+                    y: this.y - this.height/2,
+                    width: this.width,
+                    height: this.height
+                };
+            }
+        }
+
+        // Particle class for effects
+        class Particle {
+            constructor(x, y, color = '#FFD700') {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 10;
+                this.vy = (Math.random() - 0.5) * 10;
+                this.life = 30;
+                this.maxLife = 30;
+                this.color = color;
+                this.size = Math.random() * 5 + 2;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.3; // gravity
+                this.life--;
+            }
+
+            draw() {
+                const alpha = this.life / this.maxLife;
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // Input handling
+        function handleKeyDown(e) {
+            keys[e.code] = true;
+            
+            if (gameState === 'playing') {
+                switch(e.code) {
+                    case 'ArrowUp':
+                    case 'KeyW':
+                    case 'Space':
+                        player.jump();
+                        e.preventDefault();
+                        break;
+                    case 'ArrowDown':
+                    case 'KeyS':
+                        player.slide();
+                        e.preventDefault();
+                        break;
+                    case 'ArrowLeft':
+                    case 'KeyA':
+                        player.moveLeft();
+                        e.preventDefault();
+                        break;
+                    case 'ArrowRight':
+                    case 'KeyD':
+                        player.moveRight();
+                        e.preventDefault();
+                        break;
+                }
+            }
+        }
+
+        function handleKeyUp(e) {
+            keys[e.code] = false;
+        }
+
+        // Touch controls
+        function handleTouchStart(e) {
+            e.preventDefault();
+            const touch = e.touches[0];
+            touchStartX = touch.clientX;
+            touchStartY = touch.clientY;
+        }
+
+        function handleTouchMove(e) {
+            e.preventDefault();
+        }
+
+        function handleTouchEnd(e) {
+            e.preventDefault();
+            if (gameState !== 'playing') return;
+            
+            const touch = e.changedTouches[0];
+            const deltaX = touch.clientX - touchStartX;
+            const deltaY = touch.clientY - touchStartY;
+            const minSwipeDistance = 50;
+            
+            if (Math.abs(deltaX) > Math.abs(deltaY)) {
+                // Horizontal swipe
+                if (Math.abs(deltaX) > minSwipeDistance) {
+                    if (deltaX > 0) {
+                        player.moveRight();
+                    } else {
+                        player.moveLeft();
+                    }
+                }
+            } else {
+                // Vertical swipe
+                if (Math.abs(deltaY) > minSwipeDistance) {
+                    if (deltaY < 0) {
+                        player.jump();
+                    } else {
+                        player.slide();
+                    }
+                }
+            }
+        }
+
+        // Game logic
+        function spawnObstacle() {
+            if (Math.random() < CONFIG.OBSTACLE_SPAWN_RATE) {
+                const lane = Math.floor(Math.random() * CONFIG.LANES);
+                const types = ['barrier', 'train', 'low'];
+                const type = types[Math.floor(Math.random() * types.length)];
+                obstacles.push(new Obstacle(lane, type));
+            }
+        }
+
+        function spawnCoin() {
+            if (Math.random() < CONFIG.COIN_SPAWN_RATE) {
+                const lane = Math.floor(Math.random() * CONFIG.LANES);
+                collectibles.push(new Coin(lane));
+            }
+        }
+
+        function checkCollisions() {
+            const playerBounds = player.getBounds();
+            
+            // Check obstacle collisions
+            for (let obstacle of obstacles) {
+                const obstacleBounds = obstacle.getBounds();
+                
+                if (isColliding(playerBounds, obstacleBounds)) {
+                    // Check if player can avoid collision
+                    if (obstacle.type === 'low' && player.isJumping) {
+                        continue; // Player jumped over low obstacle
+                    }
+                    if (obstacle.type === 'train' && player.isSliding) {
+                        continue; // Player slid under train
+                    }
+                    
+                    // Collision detected
+                    gameOver();
+                    return;
+                }
+            }
+            
+            // Check coin collisions
+            for (let i = collectibles.length - 1; i >= 0; i--) {
+                const coin = collectibles[i];
+                const coinBounds = coin.getBounds();
+                
+                if (isColliding(playerBounds, coinBounds)) {
+                    // Collect coin
+                    coins++;
+                    score += 10;
+                    
+                    // Create particles
+                    for (let j = 0; j < 8; j++) {
+                        particles.push(new Particle(coin.x, coin.y, '#FFD700'));
+                    }
+                    
+                    collectibles.splice(i, 1);
+                }
+            }
+        }
+
+        function isColliding(rect1, rect2) {
+            return rect1.x < rect2.x + rect2.width &&
+                   rect1.x + rect1.width > rect2.x &&
+                   rect1.y < rect2.y + rect2.height &&
+                   rect1.y + rect1.height > rect2.y;
+        }
+
+        function updateGame() {
+            if (gameState !== 'playing') return;
+            
+            // Update player
+            player.update();
+            
+            // Update world speed
+            gameSpeed = CONFIG.WORLD_SPEED + (score * CONFIG.SPEED_INCREASE_RATE);
+            worldOffset += gameSpeed;
+            
+            // Update score
+            score += 0.1;
+            
+            // Spawn objects
+            spawnObstacle();
+            spawnCoin();
+            
+            // Update obstacles
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const obstacle = obstacles[i];
+                obstacle.speed = gameSpeed;
+                obstacle.update();
+                
+                if (obstacle.y > gameHeight + 100) {
+                    obstacles.splice(i, 1);
+                }
+            }
+            
+            // Update collectibles
+            for (let i = collectibles.length - 1; i >= 0; i--) {
+                const coin = collectibles[i];
+                coin.speed = gameSpeed;
+                coin.update();
+                
+                if (coin.y > gameHeight + 50) {
+                    collectibles.splice(i, 1);
+                }
+            }
+            
+            // Update particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const particle = particles[i];
+                particle.update();
+                
+                if (particle.life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+            
+            // Check collisions
+            checkCollisions();
+            
+            // Update UI
+            updateUI();
+        }
+
+        function updateUI() {
+            document.getElementById('score').textContent = Math.floor(score);
+            document.getElementById('coins').textContent = coins;
+            document.getElementById('speed').textContent = (gameSpeed / CONFIG.WORLD_SPEED).toFixed(1) + 'x';
+        }
+
+        // Rendering
+        function drawBackground() {
+            // Sky gradient
+            const gradient = ctx.createLinearGradient(0, 0, 0, gameHeight);
+            gradient.addColorStop(0, '#87CEEB');
+            gradient.addColorStop(0.7, '#4682B4');
+            gradient.addColorStop(1, '#2F4F4F');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, gameWidth, gameHeight);
+            
+            // Railway tracks
+            const trackY = gameHeight - 80;
+            const trackSpacing = CONFIG.LANE_WIDTH;
+            const centerX = gameWidth / 2;
+            
+            // Draw railway ties
+            ctx.fillStyle = '#8B4513';
+            const tieOffset = (worldOffset * 0.5) % 40;
+            for (let y = trackY - tieOffset; y < gameHeight; y += 40) {
+                ctx.fillRect(centerX - trackSpacing * 1.5, y, trackSpacing * 3, 8);
+            }
+            
+            // Draw rails
+            ctx.fillStyle = '#C0C0C0';
+            for (let i = 0; i < CONFIG.LANES + 1; i++) {
+                const x = centerX + (i - 1.5) * trackSpacing;
+                ctx.fillRect(x - 2, trackY, 4, gameHeight - trackY);
+            }
+            
+            // Platform edges
+            ctx.fillStyle = '#696969';
+            ctx.fillRect(0, trackY - 10, gameWidth, 10);
+            
+            // Lane dividers (visual guide)
+            ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([10, 10]);
+            for (let i = 1; i < CONFIG.LANES; i++) {
+                const x = centerX + (i - 1.5) * trackSpacing;
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, gameHeight - 100);
+                ctx.stroke();
+            }
+            ctx.setLineDash([]);
+        }
+
+        function render() {
+            // Clear canvas
+            ctx.clearRect(0, 0, gameWidth, gameHeight);
+            
+            if (gameState === 'playing') {
+                // Draw background
+                drawBackground();
+                
+                // Draw obstacles
+                obstacles.forEach(obstacle => obstacle.draw());
+                
+                // Draw collectibles
+                collectibles.forEach(coin => coin.draw());
+                
+                // Draw particles
+                particles.forEach(particle => particle.draw());
+                
+                // Draw player
+                player.draw();
+            }
+        }
+
+        // Game state management
+        function startGame() {
+            gameState = 'playing';
+            score = 0;
+            coins = 0;
+            gameSpeed = CONFIG.WORLD_SPEED;
+            worldOffset = 0;
+            
+            // Clear arrays
+            obstacles.length = 0;
+            collectibles.length = 0;
+            particles.length = 0;
+            
+            // Reset player
+            resetPlayer();
+            
+            // Show game UI
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+            document.getElementById('controls').classList.remove('hidden');
+            
+            console.log("Game started!");
+        }
+
+        function gameOver() {
+            gameState = 'gameOver';
+            
+            // Update best score
+            if (Math.floor(score) > bestScore) {
+                bestScore = Math.floor(score);
+                localStorage.setItem('bestScore', bestScore);
+            }
+            
+            // Show game over screen
+            document.getElementById('finalScore').textContent = `Score: ${Math.floor(score)}`;
+            document.getElementById('finalCoins').textContent = `Coins: ${coins}`;
+            document.getElementById('bestScore').textContent = `Best: ${bestScore}`;
+            
+            document.getElementById('gameOverScreen').classList.remove('hidden');
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('controls').classList.add('hidden');
+            
+            console.log("Game over! Score:", Math.floor(score));
+        }
+
+        function restartGame() {
+            startGame();
+        }
+
+        function showStartScreen() {
+            gameState = 'start';
+            document.getElementById('startScreen').classList.remove('hidden');
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('controls').classList.add('hidden');
+        }
+
+        // Main game loop
+        function gameLoop() {
+            updateGame();
+            render();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Initialize and start
+        window.addEventListener('load', () => {
+            initGame();
+            gameLoop();
+            console.log("Subway Surfers ready to play!");
+        });
+
+        console.log("Game engine loaded...");
+    </script>
+</body>
+</html>
