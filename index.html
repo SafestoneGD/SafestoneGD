@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌟 Kids Learning Adventure 🌟</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One:wght@400&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div id="gameContainer">
+        <!-- Main Menu -->
+        <div id="mainMenu" class="screen active">
+            <div class="menu-content">
+                <h1 class="game-title">🌟 Kids Learning Adventure 🌟</h1>
+                <div class="character-mascot">🦄</div>
+                <div class="menu-buttons">
+                    <button class="menu-btn" onclick="showLevelSelect()">
+                        🎮 Start Adventure
+                    </button>
+                    <button class="menu-btn" onclick="showSettings()">
+                        ⚙️ Settings
+                    </button>
+                    <button class="menu-btn" onclick="showAchievements()">
+                        🏆 Achievements
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Level Selection -->
+        <div id="levelSelect" class="screen">
+            <div class="level-content">
+                <h2>Choose Your Adventure! 🗺️</h2>
+                <div class="levels-grid">
+                    <div class="level-card" onclick="startGame('numbers')">
+                        <div class="level-icon">🔢</div>
+                        <h3>Number Land</h3>
+                        <p>Learn counting and basic math!</p>
+                        <div class="stars">
+                            <span class="star" data-level="numbers" data-star="1">⭐</span>
+                            <span class="star" data-level="numbers" data-star="2">⭐</span>
+                            <span class="star" data-level="numbers" data-star="3">⭐</span>
+                        </div>
+                    </div>
+                    <div class="level-card" onclick="startGame('letters')">
+                        <div class="level-icon">🔤</div>
+                        <h3>Alphabet Forest</h3>
+                        <p>Discover letters and words!</p>
+                        <div class="stars">
+                            <span class="star" data-level="letters" data-star="1">⭐</span>
+                            <span class="star" data-level="letters" data-star="2">⭐</span>
+                            <span class="star" data-level="letters" data-star="3">⭐</span>
+                        </div>
+                    </div>
+                    <div class="level-card" onclick="startGame('colors')">
+                        <div class="level-icon">🎨</div>
+                        <h3>Rainbow Valley</h3>
+                        <p>Explore colors and shapes!</p>
+                        <div class="stars">
+                            <span class="star" data-level="colors" data-star="1">⭐</span>
+                            <span class="star" data-level="colors" data-star="2">⭐</span>
+                            <span class="star" data-level="colors" data-star="3">⭐</span>
+                        </div>
+                    </div>
+                    <div class="level-card" onclick="startGame('memory')">
+                        <div class="level-icon">🧠</div>
+                        <h3>Memory Palace</h3>
+                        <p>Test your memory skills!</p>
+                        <div class="stars">
+                            <span class="star" data-level="memory" data-star="1">⭐</span>
+                            <span class="star" data-level="memory" data-star="2">⭐</span>
+                            <span class="star" data-level="memory" data-star="3">⭐</span>
+                        </div>
+                    </div>
+                </div>
+                <button class="back-btn" onclick="showMainMenu()">🏠 Back to Menu</button>
+            </div>
+        </div>
+
+        <!-- Game Screen -->
+        <div id="gameScreen" class="screen">
+            <div class="game-header">
+                <div class="game-info">
+                    <span id="currentLevel">Level 1</span>
+                    <span id="score">Score: 0</span>
+                    <span id="lives">❤️❤️❤️</span>
+                </div>
+                <button class="pause-btn" onclick="pauseGame()">⏸️</button>
+            </div>
+            
+            <div id="gameArea">
+                <canvas id="gameCanvas" width="800" height="600"></canvas>
+                <div id="gameUI">
+                    <div id="question"></div>
+                    <div id="options"></div>
+                    <div id="feedback"></div>
+                </div>
+            </div>
+
+            <div class="game-controls">
+                <button class="control-btn" onclick="showHint()">💡 Hint</button>
+                <button class="control-btn" onclick="skipQuestion()">⏭️ Skip</button>
+                <button class="control-btn" onclick="showMainMenu()">🏠 Menu</button>
+            </div>
+        </div>
+
+        <!-- Settings Screen -->
+        <div id="settingsScreen" class="screen">
+            <div class="settings-content">
+                <h2>Settings ⚙️</h2>
+                <div class="setting-item">
+                    <label>Sound Effects:</label>
+                    <input type="checkbox" id="soundToggle" checked>
+                </div>
+                <div class="setting-item">
+                    <label>Music:</label>
+                    <input type="checkbox" id="musicToggle" checked>
+                </div>
+                <div class="setting-item">
+                    <label>Difficulty:</label>
+                    <select id="difficultySelect">
+                        <option value="easy">Easy 😊</option>
+                        <option value="medium" selected>Medium 😐</option>
+                        <option value="hard">Hard 😤</option>
+                    </select>
+                </div>
+                <button class="back-btn" onclick="showMainMenu()">🏠 Back to Menu</button>
+            </div>
+        </div>
+
+        <!-- Achievements Screen -->
+        <div id="achievementsScreen" class="screen">
+            <div class="achievements-content">
+                <h2>Achievements 🏆</h2>
+                <div id="achievementsList">
+                    <!-- Achievements will be populated by JavaScript -->
+                </div>
+                <button class="back-btn" onclick="showMainMenu()">🏠 Back to Menu</button>
+            </div>
+        </div>
+
+        <!-- Pause Screen -->
+        <div id="pauseScreen" class="screen overlay">
+            <div class="pause-content">
+                <h2>Game Paused ⏸️</h2>
+                <div class="pause-buttons">
+                    <button class="menu-btn" onclick="resumeGame()">▶️ Resume</button>
+                    <button class="menu-btn" onclick="restartLevel()">🔄 Restart Level</button>
+                    <button class="menu-btn" onclick="showMainMenu()">🏠 Main Menu</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Success Screen -->
+        <div id="successScreen" class="screen overlay">
+            <div class="success-content">
+                <h2>🎉 Congratulations! 🎉</h2>
+                <div id="successMessage"></div>
+                <div id="earnedStars"></div>
+                <div class="success-buttons">
+                    <button class="menu-btn" onclick="nextLevel()">➡️ Next Level</button>
+                    <button class="menu-btn" onclick="showLevelSelect()">🗺️ Level Select</button>
+                    <button class="menu-btn" onclick="showMainMenu()">🏠 Main Menu</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Audio Elements -->
+    <audio id="backgroundMusic" loop>
+        <source src="audio/background.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="correctSound">
+        <source src="audio/correct.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="wrongSound">
+        <source src="audio/wrong.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="successSound">
+        <source src="audio/success.mp3" type="audio/mpeg">
+    </audio>
+
+    <script src="js/game.js"></script>
+    <script src="js/levels.js"></script>
+    <script src="js/audio.js"></script>
+    <script src="js/achievements.js"></script>
+    <script src="js/storage.js"></script>
+</body>
+</html>
+
